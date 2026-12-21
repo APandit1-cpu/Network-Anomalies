@@ -16,12 +16,69 @@ p,small{color:#546660}p{margin:4px 0 24px}.cards{display:grid;grid-template-colu
 <section class="cards" aria-label="Device windows by severity">$cards</section>
 <section class="panel"><div class="toolbar"><h2>Activity log</h2><label>Severity <select id="filter"><option value="">All levels</option><option>Normal</option><option>Low</option><option>Moderate</option><option>High</option></select></label></div>
 <div class="scroll"><table><thead><tr><th>Severity</th><th>Device / window start</th><th>Connections</th><th>Bytes</th><th>Observation</th></tr></thead><tbody>$rows</tbody></table></div><p id="empty" hidden>No windows at this severity.</p></section>
-<footer>Source · $source &nbsp; / &nbsp; Window duration · 5 minutes</footer></main>
+<footer>Source · $source &nbsp; / &nbsp; Window duration · 5 minutes</footer>
+<section class="panel" aria-labelledby="compare-title"><div class="toolbar"><h2 id="compare-title">Compare device snapshots</h2></div>
+<div style="padding:0 20px 20px"><p>Select one macOS nettop CSV per device. Files are read in this browser.</p>
+<label>Reference Mac <input type="file" id="reference" accept=".csv"></label>
+<label>Comparison Mac <input type="file" id="peer" accept=".csv"></label>
+<p id="comparison-status" role="status"></p>
+<div class="scroll"><table id="comparison" hidden><thead><tr><th>Socket count</th><th>Reference</th><th>Comparison</th><th>Difference</th></tr></thead><tbody></tbody></table></div></div></section></main>
 <script>
-const rows = Array.from(document.querySelectorAll('tbody tr'));
+const rows = Array.from(document.querySelectorAll('tr[data-level]'));
 document.getElementById('filter').addEventListener('change', event => {
   const level = event.target.value;
   rows.forEach(row => { row.hidden = Boolean(level && row.dataset.level !== level); });
   document.getElementById('empty').hidden = rows.some(row => !row.hidden);
 });
+// nettop -n emits unquoted socket records. Ignore process summaries and use
+// only the protocol and TCP state, so endpoint addresses stay out of the report.
+function socketCounts(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const columns = lines.shift().split(',');
+  const state = columns.indexOf('state');
+  if (columns[0] !== '' || state < 1 || !columns.includes('bytes_in') ||
+      !columns.includes('bytes_out')) throw new Error('Expected a single nettop CSV snapshot.');
+  const counts = { 'TCP sockets': 0, 'UDP sockets': 0, 'Established TCP': 0, 'Listening TCP': 0 };
+  for (const line of lines) {
+    const fields = line.split(',');
+    if (!fields[0] && fields.includes('state')) throw new Error('Use one snapshot per file.');
+    const protocol = fields[0].trim().match(/^(tcp|udp)[46]\s/);
+    if (!protocol) continue;
+    if (protocol[1] === 'udp') { counts['UDP sockets']++; continue; }
+    counts['TCP sockets']++;
+    const status = (fields[state] || '').trim().toLowerCase();
+    if (status === 'established') counts['Established TCP']++;
+    if (status === 'listen') counts['Listening TCP']++;
+  }
+  return counts;
+}
+
+let selection = 0;
+async function compareDevices() {
+  const current = ++selection;
+  const table = document.getElementById('comparison');
+  const status = document.getElementById('comparison-status');
+  table.hidden = true;
+  status.textContent = '';
+  const files = ['reference', 'peer'].map(id => document.getElementById(id).files[0]);
+  if (files.some(file => !file)) return;
+  try {
+    const [reference, peer] = await Promise.all(files.map(async file => socketCounts(await file.text())));
+    if (current !== selection) return;
+    const body = table.tBodies[0];
+    body.replaceChildren();
+    for (const name of Object.keys(reference)) {
+      const row = body.insertRow();
+      const delta = peer[name] - reference[name];
+      for (const value of [name, reference[name], peer[name], delta > 0 ? '+' + delta : delta])
+        row.insertCell().textContent = value;
+    }
+    status.textContent = 'Difference is comparison minus reference. Counts describe the instant each snapshot was taken.';
+    table.hidden = false;
+  } catch (error) {
+    if (current === selection) status.textContent = error.message;
+  }
+}
+for (const id of ['reference', 'peer'])
+  document.getElementById(id).addEventListener('change', compareDevices);
 </script></html>
