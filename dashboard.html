@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network anomaly monitor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#182c28;font:16px/1.5 system-ui,sans-serif}
+header{background:#15392f;color:white;padding:17px max(5vw,calc((100vw - 1080px)/2));display:flex;align-items:center;gap:12px;font-weight:650;white-space:nowrap}
+.logo{display:inline-flex;align-items:center;gap:3px;height:28px}.logo i{background:#95edba;width:4px;height:12px;border-radius:2px}.logo i:nth-child(2){height:25px}.logo i:nth-child(3){height:18px}
+main{max-width:1128px;margin:auto;padding:44px 24px}h1{font-size:clamp(32px,5vw,50px);letter-spacing:-.055em;margin:0}
+p,small{color:#546660}p{margin:4px 0 24px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card,.panel{background:white;border:1px solid #d9e1dc;border-radius:12px}
+.card{padding:18px;font-weight:600}.card strong{display:block;font-size:38px;letter-spacing:-.05em}.Normal{--ink:#167349;--bg:#e2f4e9;--dot:#299d63}.Low{--ink:#705300;--bg:#fff3ba;--dot:#dfb51c}.Moderate{--ink:#904300;--bg:#ffead6;--dot:#df822e}.High{--ink:#a02b30;--bg:#ffe3e3;--dot:#d94e51}
+.marker{display:inline-block;background:var(--dot);border-radius:50%;width:9px;height:9px;margin-right:8px}.panel{margin-top:26px;overflow:hidden}.toolbar{display:flex;align-items:center;justify-content:space-between;padding:20px;gap:12px;flex-wrap:wrap}h2{margin:0;letter-spacing:-.035em;font-size:22px}select{padding:8px;border:1px solid #bacac1;border-radius:6px;background:white;color:inherit;font:inherit}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{padding:14px 18px;border-top:1px solid #e3e9e5}th{background:#f8faf9;font-size:12px;color:#52685d}small{display:block;white-space:nowrap}.pill{display:inline-block;background:var(--bg);color:var(--ink);font-weight:650;border-radius:6px;padding:3px 10px}footer{font-size:13px;margin-top:14px;color:#52685d}#empty{margin:16px}@media(max-width:640px){main{padding:26px 12px}.cards{grid-template-columns:repeat(2,1fr)}.card{padding:12px}.toolbar{padding:14px}}
+</style>
+<header><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>Network anomaly monitor</header>
+<main><h1>Traffic overview</h1><p>$date UTC · $total active device windows · $devices devices</p>
+<section class="cards" aria-label="Device windows by severity">$cards</section>
+<section class="panel"><div class="toolbar"><h2>Activity log</h2><label>Severity <select id="filter"><option value="">All levels</option><option>Normal</option><option>Low</option><option>Moderate</option><option>High</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Severity</th><th>Device / window start</th><th>Connections</th><th>Bytes</th><th>Observation</th></tr></thead><tbody>$rows</tbody></table></div><p id="empty" hidden>No windows at this severity.</p></section>
+<footer>Source · $source &nbsp; / &nbsp; Window duration · 5 minutes</footer></main>
+<script>
+const rows = Array.from(document.querySelectorAll('tbody tr'));
+document.getElementById('filter').addEventListener('change', event => {
+  const level = event.target.value;
+  rows.forEach(row => { row.hidden = Boolean(level && row.dataset.level !== level); });
+  document.getElementById('empty').hidden = rows.some(row => !row.hidden);
+});
+</script></html>

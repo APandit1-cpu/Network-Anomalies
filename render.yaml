@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: network-anomaly-monitor
+    runtime: static
+    buildCommand: python3 dashboard.py
+    staticPublishPath: ./public
