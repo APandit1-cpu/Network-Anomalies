@@ -1,0 +1,183 @@
+{
+  "training_windows": 30,
+  "heldout_benign": 31,
+  "injected": 31,
+  "features": [
+    "new sockets",
+    "upload bytes",
+    "download bytes"
+  ],
+  "by_feature_count": {
+    "1": {
+      "metrics": {
+        "Deviation": {
+          "precision": 1.0,
+          "recall": 0.355,
+          "f1": 0.524,
+          "false_positive_rate": 0.0,
+          "accuracy": 0.677,
+          "tp": 11,
+          "fp": 0,
+          "tn": 31,
+          "fn": 20,
+          "median_simulated_detection_seconds": 90.79
+        },
+        "Isolation Forest": {
+          "precision": 0.633,
+          "recall": 0.613,
+          "f1": 0.623,
+          "false_positive_rate": 0.355,
+          "accuracy": 0.629,
+          "tp": 19,
+          "fp": 11,
+          "tn": 20,
+          "fn": 12,
+          "median_simulated_detection_seconds": 90.79
+        },
+        "Local Outlier Factor": {
+          "precision": 0.778,
+          "recall": 0.452,
+          "f1": 0.571,
+          "false_positive_rate": 0.129,
+          "accuracy": 0.661,
+          "tp": 14,
+          "fp": 4,
+          "tn": 27,
+          "fn": 17,
+          "median_simulated_detection_seconds": 83.68
+        },
+        "Ensemble": {
+          "precision": 0.857,
+          "recall": 0.387,
+          "f1": 0.533,
+          "false_positive_rate": 0.065,
+          "accuracy": 0.661,
+          "tp": 12,
+          "fp": 2,
+          "tn": 29,
+          "fn": 19,
+          "median_simulated_detection_seconds": 98.82
+        }
+      },
+      "fit_and_batch_seconds": 0.0325,
+      "median_scoring_ms": 1.86,
+      "cpu_seconds": 0.0559
+    },
+    "2": {
+      "metrics": {
+        "Deviation": {
+          "precision": 1.0,
+          "recall": 0.677,
+          "f1": 0.808,
+          "false_positive_rate": 0.0,
+          "accuracy": 0.839,
+          "tp": 21,
+          "fp": 0,
+          "tn": 31,
+          "fn": 10,
+          "median_simulated_detection_seconds": 110.5
+        },
+        "Isolation Forest": {
+          "precision": 1.0,
+          "recall": 0.677,
+          "f1": 0.808,
+          "false_positive_rate": 0.0,
+          "accuracy": 0.839,
+          "tp": 21,
+          "fp": 0,
+          "tn": 31,
+          "fn": 10,
+          "median_simulated_detection_seconds": 110.5
+        },
+        "Local Outlier Factor": {
+          "precision": 0.913,
+          "recall": 0.677,
+          "f1": 0.778,
+          "false_positive_rate": 0.065,
+          "accuracy": 0.806,
+          "tp": 21,
+          "fp": 2,
+          "tn": 29,
+          "fn": 10,
+          "median_simulated_detection_seconds": 110.5
+        },
+        "Ensemble": {
+          "precision": 0.955,
+          "recall": 0.677,
+          "f1": 0.792,
+          "false_positive_rate": 0.032,
+          "accuracy": 0.823,
+          "tp": 21,
+          "fp": 1,
+          "tn": 30,
+          "fn": 10,
+          "median_simulated_detection_seconds": 110.5
+        }
+      },
+      "fit_and_batch_seconds": 0.0317,
+      "median_scoring_ms": 1.86,
+      "cpu_seconds": 0.0553
+    },
+    "3": {
+      "metrics": {
+        "Deviation": {
+          "precision": 0.689,
+          "recall": 1.0,
+          "f1": 0.816,
+          "false_positive_rate": 0.452,
+          "accuracy": 0.774,
+          "tp": 31,
+          "fp": 14,
+          "tn": 17,
+          "fn": 0,
+          "median_simulated_detection_seconds": 106.84
+        },
+        "Isolation Forest": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "false_positive_rate": 0.0,
+          "accuracy": 1.0,
+          "tp": 31,
+          "fp": 0,
+          "tn": 31,
+          "fn": 0,
+          "median_simulated_detection_seconds": 106.84
+        },
+        "Local Outlier Factor": {
+          "precision": 0.674,
+          "recall": 1.0,
+          "f1": 0.805,
+          "false_positive_rate": 0.484,
+          "accuracy": 0.758,
+          "tp": 31,
+          "fp": 15,
+          "tn": 16,
+          "fn": 0,
+          "median_simulated_detection_seconds": 106.84
+        },
+        "Ensemble": {
+          "precision": 0.861,
+          "recall": 1.0,
+          "f1": 0.925,
+          "false_positive_rate": 0.161,
+          "accuracy": 0.919,
+          "tp": 31,
+          "fp": 5,
+          "tn": 26,
+          "fn": 0,
+          "median_simulated_detection_seconds": 106.84
+        }
+      },
+      "fit_and_batch_seconds": 0.0371,
+      "median_scoring_ms": 1.8,
+      "cpu_seconds": 0.0592
+    }
+  },
+  "simulated_device_fit_score_seconds": {
+    "1": 0.0326,
+    "4": 0.1264,
+    "16": 0.5157
+  },
+  "process_peak_mib": 136.66
+}
