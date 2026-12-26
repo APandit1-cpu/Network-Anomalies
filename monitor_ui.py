@@ -9,16 +9,18 @@ from urllib.parse import parse_qs, urlsplit
 from behavior import FEATURES
 
 STYLE = """
-*{box-sizing:border-box}body{background:#f1f5f3;color:#16362d;margin:0;font:16px/1.55 system-ui}
-nav{background:#123a30;color:white;padding:16px 5vw;display:flex;gap:22px;flex-wrap:wrap}
-nav a{color:white}main{max-width:1100px;margin:32px auto;padding:0 20px}
-h1{font-size:2.2rem;letter-spacing:-.04em}section{background:white;border:1px solid #d8e3dd;
-border-radius:12px;margin:16px 0;padding:18px;overflow:auto}table{border-collapse:collapse;width:100%}
-td,th{text-align:left;padding:.5rem;border-bottom:1px solid #d8e3dd}
+*{box-sizing:border-box}html{color-scheme:dark}body{background:#080f20;color:#e8f1ff;margin:0;font:16px/1.55 system-ui}
+nav{background:#101b32;border-bottom:1px solid #283958;padding:16px max(20px,calc((100% - 1060px)/2));display:flex;gap:8px;flex-wrap:wrap}
+nav a{padding:8px 17px;border-radius:999px;background:#162740;color:#cadff8;border:1px solid #334967;text-decoration:none;font-weight:600}
+nav a:hover,button:hover{border-color:#94d6ff}nav a[aria-current=page]{background:#a2dcff;color:#091a2e;border-color:#a2dcff}
+:focus-visible{outline:3px solid #a2dcff;outline-offset:3px}main{max-width:1100px;margin:36px auto;padding:0 20px}
+h1{font-size:clamp(2rem,5vw,3rem);letter-spacing:-.05em;margin-bottom:8px}section{background:#111e35;border:1px solid #2a3c58;
+border-radius:16px;margin:16px 0;padding:20px;overflow:auto}table{border-collapse:collapse;width:100%}
+td,th{text-align:left;padding:.65rem;border-bottom:1px solid #30405a}p,figcaption{color:#c2d2e8}
 .badge{border-radius:6px;padding:3px 7px;color:#223022;background:#e3e8e6}
 .Normal{background:#beeacc}.Low{background:#ffea92}.Moderate{background:#ffbf86}
 .High{background:#ffadac}.Critical{background:#9f2034;color:white}button,select{padding:6px}
-a{color:#165b44}svg{max-width:100%;height:auto}figure{margin:12px 0}small{color:#485e54}
+a{color:#9cdaff}button,select{background:#192c48;color:#e8f1ff;border:1px solid #435c7e;border-radius:8px}svg text{fill:#deebff}.map{min-width:520px;background:radial-gradient(ellipse at center,#182e4b,#0c182c);border-radius:12px}svg{max-width:100%;height:auto}figure{margin:12px 0}small{color:#aec0d6}
 """
 
 
@@ -43,31 +45,53 @@ def chart(rows, title, field):
     x,y = coords[-1]
     return f"""<figure><figcaption>{title} · peak {maximum:,}</figcaption>
     <svg viewBox="0 0 480 90" width="480" role="img" aria-label="{title} over time">
-    <path d="M12 78H468" stroke="#c2cfc7"/><polyline fill="none" stroke="#217653"
-    stroke-width="2" points="{line}"/><circle cx="{x}" cy="{y}" r="3" fill="#217653"/></svg>
+    <path d="M12 78H468" stroke="#395374"/><polyline fill="none" stroke="#8dd4ff"
+    stroke-width="2" points="{line}"/><circle cx="{x}" cy="{y}" r="3" fill="#8dd4ff"/></svg>
     <br><small>{stamp(start)} to {stamp(end)}</small></figure>"""
 
 
 def topology(rows):
-    counts = {}
-    for r in rows:
-        for peer in r["peers"]:
-            counts[peer] = counts.get(peer, 0)+1
-    if not counts:
-        return "<p>No private-address peer observed in the retained windows.</p>"
-    # Limit the drawing and provide counts to keep high-fan-out graphs readable.
-    ordered = sorted(counts, key=counts.get, reverse=True)
-    peers = ordered[:20]
-    height = 36*len(peers)+12
-    lines = []
-    for i, peer in enumerate(peers):
-        y = 24+36*i
-        lines.append(f'<line x1="105" y1="{height/2}" x2="190" y2="{y}" stroke="#8eae9d"/>'
-                     f'<circle cx="190" cy="{y}" r="4" fill="#217653"/>'
-                     f'<text x="200" y="{y+4}" font-size="12">{escape(peer)} · {counts[peer]} windows</text>')
-    return (f'<p>{len(ordered)} private-address peers observed. Showing up to 20.</p>'
-            f'<svg viewBox="0 0 470 {height}" width="470" role="img" aria-label="Mac and observed peers">'
-            f'<text x="8" y="{height/2+4}">This Mac</text>{"".join(lines)}</svg>')
+    peers = {}
+    for row in rows:
+        for peer in row["peers"]:
+            summary = peers.setdefault(peer, {"count": 0, "peak": None})
+            summary["count"] += 1
+            if (row["score"] or 0) >= 40:
+                peak = summary["peak"]
+                if peak is None or row["score"] >= peak["score"]:
+                    summary["peak"] = row
+    if not peers:
+        return "<p>No private peer connections in the retained windows yet.</p>"
+    ordered = sorted(peers, key=lambda p: ((peers[p]["peak"] or {}).get("score", 0), peers[p]["count"]), reverse=True)
+    shown = ordered[:20]
+    height = max(220, ((len(shown)+1)//2)*74 + 32)
+    mid = height/2
+    colors = {"Low":"#ffea92", "Moderate":"#ffbf86", "High":"#ffadac", "Critical":"#f15e78"}
+    edges, nodes = [], []
+    for i, peer in enumerate(shown):
+        left = i%2 == 0
+        x = 94 if left else 590
+        slots = (len(shown) + int(left))//2
+        y = mid + (i//2 - (slots-1)/2)*74
+        peak = peers[peer]["peak"]
+        color = colors[peak["severity"]] if peak else "#8dd4ff"
+        dash = ' stroke-dasharray="6 4"' if peak else ""
+        edges.append(f'<line x1="342" y1="{mid}" x2="{x}" y2="{y}" stroke="{color}"{dash}/>')
+        label = escape(peer)
+        subtitle = f'{peak["severity"]} · {peak["score"]}/100' if peak else f'{peers[peer]["count"]} windows'
+        node = (f'<rect x="{x-85}" y="{y-24}" width="170" height="48" rx="14" fill="#132640" stroke="{color}"/>'
+                f'<text x="{x}" y="{y-2}" font-size="13">{label}</text>'
+                f'<text x="{x}" y="{y+15}" font-size="12">{subtitle}</text>')
+        if peak:
+            node = f'<a href="/events#event-{peak["id"]}"><title>Open highest-scoring window for {label}</title>{node}</a>'
+        nodes.append(node)
+    return (f'<p>{len(peers)} private peers observed. Dashed links mark peers seen during a flagged Mac window. '
+            'Select a highlighted peer to inspect its highest-scoring event.</p>'
+            f'<svg class="map" viewBox="0 0 684 {height}" width="100%" text-anchor="middle" '
+            f'role="group" aria-label="Observed Mac connections">{"".join(edges)}'
+            f'<circle cx="342" cy="{mid}" r="42" fill="#193859" stroke="#a2dcff"/>'
+            f'<text x="342" y="{mid+5}">This Mac</text>{"".join(nodes)}</svg>'
+            f'<small>Showing {len(shown)} of {len(peers)} peers.</small>')
 
 
 def device_page(rows):
@@ -94,7 +118,7 @@ def events(rows, token):
     fp = sum(r.get("review")=="Legitimate" for r in alerts)
     page = f'<h1>Security events</h1><p>{len(alerts)} alerts · {fp} marked legitimate (false positives)</p>'
     for r in reversed(alerts):
-        page += f"""<section>{badge(r)} · {stamp(r['end'])}<p>{escape(r['reason'])}</p>
+        page += f"""<section id="event-{r['id']}">{badge(r)} · {stamp(r['end'])}<p>{escape(r['reason'])}</p>
         <p>{escape(r['status'])} · {escape(r['review'])}</p><form action="/review" method="post">
         <input type="hidden" name="token" value="{token}"><input type="hidden" name="id" value="{r['id']}">
         <label>Update <select name="action"><option>Legitimate</option><option>Suspicious</option>
@@ -138,6 +162,8 @@ def server(store, port):
                 page = events(rows, token)
             elif path.startswith("/device/") and any(r["device"] == path[8:] for r in rows):
                 page = device_page([r for r in rows if r["device"]==path[8:]])
+            elif path == "/topology":
+                page = "<h1>Network topology</h1><section>"+topology(rows)+"</section>"
             elif path == "/privacy":
                 page = """<h1>Privacy and data controls</h1><section>The collector reads numeric socket counters in
                 memory. It stores five-minute totals, a local IP, pseudonymous device and private-peer IDs,
@@ -148,13 +174,16 @@ def server(store, port):
                 Previous CSV exports require separate deletion.</section>"""
             else:
                 return self.send_error(404)
+            nav = []
+            for href, label in [("/", "Overview"), ("/events", "Security events"), ("/topology", "Topology"), ("/privacy", "Privacy")]:
+                active = ' aria-current="page"' if href == path or (href == "/" and path.startswith("/device/")) else ""
+                nav.append(f'<a href="{href}"{active}>{label}</a>')
             body = (f'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" '
                     f'content="width=device-width,initial-scale=1"><title>Local network monitor</title>'
-                    f'<style>{STYLE}</style><nav><a href="/">Overview</a><a href="/events">Security events</a>'
-                    f'<a href="/privacy">Privacy</a></nav><main>{page}</main></html>').encode()
+                    f'<style>{STYLE}</style><nav aria-label="Main navigation">{"".join(nav)}</nav><main>{page}</main></html>').encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
-            if path == "/" or path.startswith("/device/"):
+            if path in ("/", "/topology") or path.startswith("/device/"):
                 self.send_header("Refresh", "60")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")

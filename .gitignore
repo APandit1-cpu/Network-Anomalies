@@ -3,3 +3,4 @@ __pycache__/
 local-captures/
 .private-monitor/
 baseline.json
+data/

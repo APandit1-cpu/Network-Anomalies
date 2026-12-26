@@ -115,6 +115,7 @@ def main():
     p.add_argument("--store", type=Path, default=DEFAULT_ROOT)
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--authorized", action="store_true", help="confirm authorization to monitor this Mac")
+    p.add_argument("--open", action="store_true", help="open the dashboard in Google Chrome on this Mac")
     args = p.parse_args()
     if args.command == "collect" and not args.authorized:
         p.error("Confirm authorization with --authorized")
@@ -138,7 +139,10 @@ def main():
     if args.command == "collect":
         thread = threading.Thread(target=worker, daemon=True)
         thread.start()
-    print(f"Local dashboard: http://127.0.0.1:{http.server_port}", flush=True)
+    url = f"http://127.0.0.1:{http.server_port}"
+    print(f"Local dashboard: {url}", flush=True)
+    if args.open:
+        subprocess.run(["/usr/bin/open", "-a", "Google Chrome", url], check=False)
     http.timeout = 1
     try:
         next_prune = 0

@@ -1,23 +1,68 @@
 # Network anomaly detector
 
-Learn each device's usual traffic from a historical CSV, then flag changes in a separate observation period. The detector runs offline using Python 3.8+ and its standard library. All example records are synthetic.
+Learn each device's usual traffic from a historical CSV, then flag changes in a separate observation period. The detector runs offline using Python 3.8+ and its standard library. All records in `examples/` are synthetic. A separate [Mac monitor](#private-mac-monitor) applies machine-learning models to your own Mac's traffic.
 
-## Private Mac monitor
+## Run the program and see the web dashboard
 
-From the project directory, install the monitoring dependencies once. The static demo and original CSV CLI still run with standard Python.
+You need macOS, Python 3.8+ and Google Chrome (for `--open`; otherwise open the printed address in any browser). Run every command from the project folder.
+
+### 1. Install once
 
 ```sh
+cd ~/Desktop/NetworkAnomaly   # or wherever you cloned the project
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-monitor.txt
 ```
 
-Run this only on a Mac you are authorized to monitor. The same command starts collection and the private dashboard.
+### 2. Collect data and open the dashboard
+
+There is no separate training command. The monitor trains itself: the first 12 five-minute windows become your baseline, and every later window is scored against it.
 
 ```sh
-.venv/bin/python monitor.py collect --authorized
+.venv/bin/python monitor.py collect --authorized --open
 ```
 
-Open [the local monitor](http://127.0.0.1:8765) in Chrome. Keep the Mac awake and the terminal open. Use Control-C to stop. To view retained history without collecting, run `.venv/bin/python monitor.py view`. The Render site continues to serve the static demo.
+The dashboard is at http://127.0.0.1:8765. Keep the Mac awake and the terminal open, and use your Mac as you normally would while it learns. The first score appears after about 65 minutes. Press Control-C to stop. Only monitor a Mac you are authorized to monitor.
+
+To see saved history without collecting:
+
+```sh
+.venv/bin/python monitor.py view --open
+```
+
+A new installation has an empty dashboard until it has collected data.
+
+### Alternative: train from saved snapshots
+
+This takes one snapshot every five minutes. You need at least 14 (about 65 minutes) to get one score, because 14 snapshots make 13 windows and the first 12 are the baseline.
+
+```sh
+mkdir -p local-captures
+for i in {1..14}; do
+  file="local-captures/sockets-$(date +%Y%m%d-%H%M%S).csv"
+  nettop -n -x -L 1 -J interface,state,bytes_in,bytes_out > "$file" || break
+  echo "Saved $file"
+  if (( i < 14 )); then sleep 300; fi
+done
+
+.venv/bin/python import_captures.py
+.venv/bin/python monitor.py view --store "$HOME/Library/Application Support/NetworkAnomaly/imported" --open
+```
+
+Snapshots miss connections that open and close between them, so do not compare these windows with live collection. Windows older than 30 days are deleted.
+
+### Demo dashboard with sample data
+
+No installation or waiting needed:
+
+```sh
+python3 dashboard.py
+open public/index.html
+```
+
+## Private Mac monitor
+
+See [Run the program](#run-the-program-and-see-the-web-dashboard) for setup. The Render site serves only the static demo.
 
 ### What the monitor measures
 
@@ -40,6 +85,20 @@ The monitor deletes windows older than 30 days on startup and during operation. 
 ### Research baseline
 
 [Benchmark procedure and measured results](research/README.md)
+
+## Compare with the IoT-23 public dataset
+
+`compare_iot23.py` adds labeled malware traffic from IoT-23 on top of your saved snapshots and reports how often the detector notices. It needs more than 12 windows (at least 14 snapshots). The logs are not included in this repository. Download each scenario's `conn.log.labeled` from the [IoT-23 page](https://www.stratosphereips.org/datasets-iot23) into `data/iot23/<scenario name>/`. For example:
+
+```sh
+name=CTU-IoT-Malware-Capture-34-1
+mkdir -p "data/iot23/$name"
+curl -o "data/iot23/$name/conn.log.labeled" \
+  "https://mcfp.felk.cvut.cz/publicDatasets/IoT-23-Dataset/IndividualScenarios/$name/bro/conn.log.labeled"
+.venv/bin/python compare_iot23.py
+```
+
+Some logs are several gigabytes, so check the size before downloading.
 
 ## Try the sample
 
@@ -86,3 +145,7 @@ Green means normal. Yellow marks a single signal, such as a new service or a thr
 ### Render deployment
 
 Push the project to a Git repository. In Render choose **New → Blueprint**, connect that repository and deploy. The included `render.yaml` builds the sample report and publishes the contents of `public/` as a static site. Open the resulting Render URL in Chrome. Only use data suitable for everyone who can access the published site, since the report includes device identifiers, window times and measurements. [Render Blueprint reference](https://render.com/docs/blueprint-spec)
+
+## Citations
+
+Sebastian Garcia, Agustin Parmisano, and Maria Jose Erquiaga. (2020). *IoT-23: A labeled dataset with malicious and benign IoT network traffic* (Version 1.0.0) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.4743746

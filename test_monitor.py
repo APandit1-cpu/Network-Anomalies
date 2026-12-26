@@ -1,5 +1,9 @@
 import csv
 import io
+import json
+import threading
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 import tempfile
 import time
 import unittest
@@ -8,9 +12,13 @@ from behavior import BehaviorModel
 from collections import Counter
 from pathlib import Path
 
+from import_captures import load
 from monitor import accumulate, assess, collect, parse_snapshot
 from monitor_ui import device_page, events, overview
 from private_store import RETENTION, Store
+from share_export import export
+from share_send import post
+from share_server import Submissions, server
 
 
 def snapshot(rows):
@@ -46,6 +54,50 @@ class MonitorTests(unittest.TestCase):
             self.assertEqual(len(rows), 1)
             self.assertEqual(rows[0]["values"], [0, 30, 60])
             self.assertEqual(rows[0]["seconds"], 300)
+
+    def test_import_skips_gaps_and_repeats(self):
+        with tempfile.TemporaryDirectory() as root:
+            head = ",interface,state,bytes_in,bytes_out,\n"
+            row = "tcp4 192.0.2.2:45000<->192.0.2.3:443,en0,Established,{},{},\n"
+            day = time.strftime("%Y%m%d")
+            for i, clock in enumerate(("000000", "000500", "003000")):
+                Path(root, f"sockets-{day}-{clock}.csv").write_text(head + row.format(20*i, 10*i))
+            store = Store(Path(root, "store"))
+            self.assertEqual(load(root, store), 1)
+            self.assertEqual(store.rows()[0]["values"], [0, 10, 20])
+            self.assertEqual(load(root, store), 0)
+
+    def test_share_export_drops_private_fields(self):
+        row = dict(values=[1, 2, 3], local_ip="192.0.2.2", peers=["peer"], end=123, device="d", score=50)
+        out = export([row], "snapshot")
+        self.assertEqual(set(out), {"version", "contributor", "method", "windows"})
+        self.assertEqual(out["windows"], [{"index": 0, "new_sockets": 1, "upload_bytes": 2,
+                                           "download_bytes": 3}])
+
+    def test_share_server_consent_owner_access_and_deletion(self):
+        token = "t"*32
+        data = export([dict(values=[1, 2, 3])], "snapshot")
+        body = dict(consent=True, adult_or_guardian=True, region="Ohio", data=data)
+        with tempfile.TemporaryDirectory() as root:
+            http = server(Submissions(Path(root, "s.sqlite")), token, ("127.0.0.1", 0))
+            threading.Thread(target=http.serve_forever, daemon=True).start()
+            base = f"http://127.0.0.1:{http.server_port}"
+            def read(auth):
+                with urlopen(Request(base+"/export", headers={"Authorization": auth})) as r:
+                    return json.load(r)["submissions"]
+            try:
+                for bad in (dict(body, consent=False), dict(body, data=dict(data, local_ip="x"))):
+                    with self.assertRaises(HTTPError):
+                        post(base+"/contribute", bad)
+                code = post(base+"/contribute", body)["deletion_code"]
+                with self.assertRaises(HTTPError):
+                    read("Bearer wrong")
+                self.assertEqual(read("Bearer "+token), [dict(region="Ohio", data=data)])
+                self.assertTrue(post(base+"/delete", {"code": code})["deleted"])
+                self.assertEqual(read("Bearer "+token), [])
+            finally:
+                http.shutdown()
+                http.server_close()
 
     def test_private_lifecycle(self):
         with tempfile.TemporaryDirectory() as root:
